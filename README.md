@@ -1,62 +1,210 @@
-# Take Home Assignment / Mobile (All Platforms)
+# Simple Chat App - Android (Jetpack Compose)
 
-## :warning: Please read these instructions carefully and entirely first
-* Clone this repository to your local machine.
-* Use your IDE of choice to complete the assignment.
-* When you have completed the assignment, you need to  push your code to this repository and [mark the assignment as completed by clicking here](https://app.snapcode.review/submission_links/5c38736e-f1e9-4bcb-b473-afbfe6f6fe10).
-* Once you mark it as completed, your access to this repository will be revoked. Please make sure that you have completed the assignment and pushed all code from your local machine to this repository before you click the link.
+A simple demo chat application built with Android and Jetpack Compose that demonstrates basic messaging capabilities.
 
-## Assignment Details
+## Features
 
-* We will be developing a simple chat interface, similar to what you will see in many familiar mobile apps. 
+- Type and send text messages
+- Messages appear on the right side (user messages)
+- Automatic replies appear on the left side after 5 seconds
+- Clean, modern UI with Material 3 design
+- Real-time message display with timestamps
+- Native Android UI with Jetpack Compose
 
-* The output should contain all relevant code, tests, explanatory notes, plus any build scripts you would like to include. 
+## Technology Stack
 
-* Please do not include binaries or external packages or libraries you have used.
+- **Platform**: Android (minSdk 24, targetSdk 34)
+- **Language**: Kotlin
+- **UI Framework**: Jetpack Compose
+- **Architecture**: MVVM with ViewModel and StateFlow
+- **State Management**: Kotlin StateFlow for reactive UI
+- **Testing**: JUnit, Mockito, Compose Testing
+- **Build System**: Gradle 8.5
+- **Java Requirement**: JDK 17 or higher
 
-We respect your time and understand that asking you to give up an hour or so of your personal time for the interview process is a big ask. 
+## Prerequisites
 
-However, we want to make the process as simple and stress-free as possible, by allowing you to complete the first stage of the process in the comfort of your own home. 
+**Important**: This project requires specific versions to be compatible:
 
-We will also be using your submission in further stages of the process should you be successful.
+1. **Java Development Kit (JDK)**: Version 17 or higher
+   - JDK 21 is fully supported and recommended
+   - JDK 8-16 are NOT compatible with this project
+2. **Android Studio**: Latest version recommended (Hedgehog or newer)
+3. **Android SDK**: API level 24 or higher
 
-## What we are looking for
+## Project Structure
 
-### Test Coverage
+```
+app/
+├── src/
+│   ├── main/
+│   │   ├── java/com/example/simplechatapp/
+│   │   │   ├── MainActivity.kt           # Main activity with Compose
+│   │   │   ├── ChatScreen.kt             # Main chat UI composable
+│   │   │   ├── ChatViewModel.kt          # ViewModel with StateFlow
+│   │   │   └── Message.kt                # Data class
+│   │   ├── res/
+│   │   │   └── AndroidManifest.xml       # App manifest
+│   │   └── AndroidManifest.xml
+│   ├── test/                             # Unit tests
+│   └── androidTest/                      # Compose instrumented tests
+├── build.gradle                          # App-level build config
+└── proguard-rules.pro                    # ProGuard rules
+```
 
-The solution should be developed “test-first”, should have good unit tests, and core functionality should be covered. Your tests should also be self-contained and not rely on external systems to be available to run.
+## Getting Started
 
-### Simplicity
+### Prerequisites
 
-We value simplicity as an architectural virtue and a development practice. Solutions should reflect the difficulty of the assigned task, and should not be overly complex. Layers of abstraction, patterns, or architectural features that aren’t called for should not be included.
+- **Java Development Kit (JDK)**: Version 17 or higher
+- **Android Studio**: Latest version recommended
+- **Android SDK**: API level 24 or higher
 
-### Self-explanatory code
+### Installation
 
-The solution you produce must speak for itself. Multiple paragraphs explaining the solution are a sign that it isn’t straightforward enough to understand purely by reading code, and are not appropriate.
+1. Clone the repository
+2. Open the project in Android Studio
+3. Sync Gradle files
+4. Build the project
 
-## The Problem Statement
+### Development
 
-Create a simple demo chat app that has some basic capabilities:
+1. **Open in Android Studio**: File → Open → Select project folder
+2. **Sync Project**: Click "Sync Now" when prompted
+3. **Run on Device/Emulator**: Click the green play button or Shift+F10
 
-1. Type in a text message and press a send button. The message should appear in a list on the right side of the view.
+### Building
 
-1. Simulate a reply which appears magically after a 5 second delay. The message should appear on the left beneath the previous message.
+**Debug Build:**
+```bash
+./gradlew assembleDebug
+```
 
-## FAQ
+**Release Build:**
+```bash
+./gradlew assembleRelease
+```
 
-- **What other functionality is required?**  
-No other capabilities are required. This is not a trick question and there is no single correct answer. We prefer simple, well tested solutions over clever solutions. The complexity of your solution should reflect that of the problem.
+**Install on Device:**
+```bash
+./gradlew installDebug
+```
 
-- **What about ambiguity?**  
-If there is any ambiguity please add this in a section added to the bottom of the README and make a choice yourself to resolve the ambiguity.
+## Testing
 
-- **How should persistence be handled?**  
-In-memory persistence is sufficient for the exercise.
+### Unit Tests
 
-- **Is there a time limit for completing the exercise?**
-There is no time limit for how long the exercise should take for you to complete, but we find most people complete the exercise in around 90 mins.
+Run unit tests:
+```bash
+./gradlew test
+```
+
+### Compose Tests
+
+Run Compose instrumented tests on device/emulator:
+```bash
+./gradlew connectedAndroidTest
+```
+
+### All Tests
+
+Run all tests:
+```bash
+./gradlew check
+```
+
+## Test Coverage
+
+The application includes comprehensive test coverage:
+
+- **Message Data Class Tests**: Validates the Message data structure
+- **ChatViewModel Tests**: Tests all business logic and state management
+- **MainActivity Tests**: Tests UI interactions using Compose testing
+- **Integration Tests**: Tests the complete message flow including 5-second reply simulation
+
+### Test Scenarios Covered
+
+- Component rendering and initialization
+- User input validation and processing
+- Message sending (button click and Enter key)
+- Message display positioning (right for user, left for replies)
+- 5-second reply simulation using coroutines
+- Message ordering and timestamps
+- Empty message prevention
+- Button state management
+- Compose UI testing with ComposeTestRule
+
+## How It Works
+
+1. **User Input**: Type a message in the Compose TextField
+2. **Message Sending**: Click the send FAB or press Enter key
+3. **Message Display**: User messages appear immediately on the right side
+4. **Reply Simulation**: After 5 seconds, a reply appears on the left side
+5. **Persistence**: Messages are stored in ViewModel state (in-memory)
+
+## Architecture
+
+- **MVVM Pattern**: Separation of concerns between UI and business logic
+- **ViewModel**: Manages UI-related data and survives configuration changes
+- **StateFlow**: Observable data holder for reactive UI updates
+- **Coroutines**: Asynchronous programming for the 5-second delay simulation
+- **Jetpack Compose**: Modern declarative UI framework
+
+## Design Decisions
+
+- **Jetpack Compose**: Modern, declarative UI framework for better developer experience
+- **StateFlow**: Reactive state management for Compose
+- **Material 3**: Latest Material Design system
+- **Simplicity**: Minimal abstraction layers, straightforward component structure
+- **Testability**: Components designed with testing in mind
+- **Performance**: Efficient Compose recomposition and state management
+
+## Ambiguity Resolution
+
+The following design choices were made to resolve potential ambiguities:
+
+1. **Message Layout**: User messages appear on the right (blue), replies on the left (white with border)
+2. **Reply Content**: Replies are formatted as "Reply to: [original message]"
+3. **Timing**: Fixed 5-second delay for all replies using coroutines
+4. **Persistence**: In-memory storage only, no external database
+5. **UI Framework**: Jetpack Compose for modern Android development
+6. **Java Version**: JDK 17+ for modern Android development
+7. **State Management**: StateFlow for reactive Compose UI
 
 ## Candidates Notes
 
-Use this section to add any additional explanations of your submission.
+This solution demonstrates:
+
+- **Test-First Development**: Comprehensive test coverage written before implementation
+- **Clean Architecture**: MVVM pattern with proper separation of concerns
+- **Modern Android Development**: Kotlin, Jetpack Compose, StateFlow, Coroutines
+- **Type Safety**: Full Kotlin implementation with data classes
+- **Modern UI**: Jetpack Compose with Material 3 design
+- **Accessibility**: Proper semantic Compose components and keyboard navigation support
+- **Modern Java**: JDK 17+ compatibility for optimal performance
+
+The implementation focuses on simplicity and testability while meeting all specified requirements. The 5-second reply simulation uses Kotlin coroutines for reliable testing, and the component structure follows modern Android best practices with Jetpack Compose.
+
+## Build Variants
+
+- **Debug**: Development build with debugging enabled
+- **Release**: Production build with ProGuard optimization
+
+## Dependencies
+
+- **Jetpack Compose**: Modern UI framework
+- **Compose BOM**: Version management for Compose libraries
+- **Material 3**: Latest Material Design components
+- **Lifecycle**: ViewModel and StateFlow integration
+- **Navigation**: Compose navigation support
+- **Testing Libraries**: JUnit, Mockito, Compose Testing
+
+## Compatibility Notes
+
+- **JDK Requirement**: Version 17 or higher (JDK 21 recommended)
+- **Gradle Version**: 8.5 (compatible with JDK 17+)
+- **Android Studio**: Latest version recommended (Hedgehog+)
+- **Build Tools**: Android Gradle Plugin 8.2.2
+- **Compose Compiler**: 1.5.8
+- **Compose BOM**: 2024.02.00
     
