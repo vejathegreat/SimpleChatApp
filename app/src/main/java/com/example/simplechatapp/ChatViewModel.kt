@@ -6,12 +6,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 class ChatViewModel : ViewModel() {
 
     private val repository = MessageRepository()
     
     val messages: StateFlow<List<Message>> = repository.messages
+    
+    // Synchronous getter for testing
+    val currentMessages: List<Message> get() = repository.currentMessages
 
     private val _inputText = MutableStateFlow("")
     val inputText: StateFlow<String> = _inputText.asStateFlow()
@@ -47,7 +51,8 @@ class ChatViewModel : ViewModel() {
                 _isSimulatingReply.value = false
                 
             } catch (e: Exception) {
-                e.printStackTrace()
+                Timber.e(e, "Failed to send message: %s", e.message)
+                // Could add user-facing error handling here
             }
         }
     }
@@ -57,6 +62,10 @@ class ChatViewModel : ViewModel() {
     }
     
     fun clearMessages() {
-        repository.clearMessages()
+        try {
+            repository.clearMessages()
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to clear messages: %s", e.message)
+        }
     }
 }

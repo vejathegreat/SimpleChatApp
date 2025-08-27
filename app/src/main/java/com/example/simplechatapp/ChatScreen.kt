@@ -1,270 +1,451 @@
-package com.example.simplechatapp
+package com.example.simplechatapp.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.simplechatapp.ui.theme.*
-import java.text.SimpleDateFormat
-import java.util.*
+import com.example.simplechatapp.ChatViewModel
+import com.example.simplechatapp.Message
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import timber.log.Timber
+import java.util.Date
 
 @Composable
 fun ChatScreen(viewModel: ChatViewModel) {
     val messages by viewModel.messages.collectAsState()
     val inputText by viewModel.inputText.collectAsState()
-    val isSendButtonEnabled by viewModel.isSendButtonEnabled.collectAsState()
+    val isSendEnabled by viewModel.isSendButtonEnabled.collectAsState()
     val isSimulatingReply by viewModel.isSimulatingReply.collectAsState()
 
     val listState = rememberLazyListState()
-    val focusManager = LocalFocusManager.current
+    val coroutineScope = rememberCoroutineScope()
 
-    // Scroll to the latest message on new message arrival
+    // Always scroll to latest when messages change
     LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            try {
-                listState.scrollToItem(messages.size - 1)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
+        if (messages.isNotEmpty()) safeScrollToLatest(listState)
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // Messages list - takes up all available space above the input
+    Scaffold(
+        bottomBar = {
+            ChatInputBar(
+                text = inputText,
+                onTextChange = viewModel::updateInputText,
+                onSend = {
+                    viewModel.sendMessage()
+                    coroutineScope.safeLaunch { safeScrollToLatest(listState) }
+                },
+                enabled = isSendEnabled
+            )
+        }
+    ) { padding ->
         LazyColumn(
             modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .padding(bottom = 80.dp), // Space for input
+                .fillMaxSize()
+                .padding(padding)
+                .padding(bottom = 60.dp),
             state = listState,
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(16.dp)
+            contentPadding = PaddingValues(16.dp),
+            reverseLayout = true
         ) {
-            items(messages) { message ->
-                MessageBubble(message = message)
+            items(
+                items = messages,
+                key = { it.timestamp } // or use `id` if available
+            ) { message ->
+                MessageBubble(message)
             }
-            
-            // Show typing indicator at the bottom of messages if simulating reply
-            if (isSimulatingReply) {
-                item {
+
+            item {
+                AnimatedVisibility(visible = isSimulatingReply) {
                     TypingIndicator()
                 }
             }
         }
+    }
+}
 
-        // Chat input - sticky at the bottom
-        ChatInput(
-            text = inputText,
-            onTextChange = viewModel::updateInputText,
-            onSend = {
-                try {
-                    viewModel.sendMessage()
-                    focusManager.clearFocus()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            },
-            isSendEnabled = isSendButtonEnabled,
-            modifier = Modifier.align(Alignment.BottomCenter)
+@Composable
+private fun ChatInputBar(
+    text: String,
+    onTextChange: (String) -> Unit,
+    onSend: () -> Unit,
+    enabled: Boolean
+) {
+    BottomAppBar(
+        modifier = Modifier.fillMaxWidth(),
+        tonalElevation = 4.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = onTextChange,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
+            )
+
+            IconButton(onClick = onSend, enabled = enabled) {
+                Icon(Icons.Default.Send, contentDescription = "Send")
+            }
+        }
+    }
+}
+
+@Composable
+fun MessageBubble(message: Message) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        tonalElevation = 2.dp,
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Text(
+            text = message.text,
+            modifier = Modifier.padding(12.dp),
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 }
 
 @Composable
-private fun MessageBubble(message: Message) {
-    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val bubbleColor = if (message.isUser) UserMessageColor else ReplyMessageColor
-    val textColor = if (message.isUser) Color.White else ReplyTextColor
-    
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
-    ) {
-        Surface(
-            modifier = Modifier.widthIn(max = 280.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = bubbleColor,
-            border = if (!message.isUser) BorderStroke(1.dp, ReplyMessageBorderColor) else null,
-            shadowElevation = 2.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Text(
-                    text = message.text,
-                    color = textColor,
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = timeFormat.format(message.timestamp),
-                    color = if (message.isUser) Color.White.copy(alpha = 0.7f) else TimestampColor,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.align(if (message.isUser) Alignment.End else Alignment.Start)
-                )
-            }
-        }
+fun TypingIndicator() {
+    Text(
+        text = "Someone is typing...",
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(8.dp)
+    )
+}
+
+private suspend fun safeScrollToLatest(listState: androidx.compose.foundation.lazy.LazyListState) {
+    runCatching { listState.scrollToItem(0) }
+        .onFailure { Timber.w(it, "Scroll failed") }
+}
+
+private fun CoroutineScope.safeLaunch(block: suspend () -> Unit) {
+    launch {
+        runCatching { block() }
+            .onFailure { Timber.w(it, "Coroutine failed") }
     }
 }
 
-@Composable
-private fun ChatInput(
-    text: String,
-    onTextChange: (String) -> Unit,
-    onSend: () -> Unit,
-    isSendEnabled: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(80.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = text,
-                onValueChange = onTextChange,
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Type your message...") },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = {
-                    if (isSendEnabled) onSend()
-                }),
-                maxLines = 3,
-                shape = RoundedCornerShape(24.dp),
-                singleLine = false
-            )
+// ==================== PREVIEWS ====================
 
-            Spacer(modifier = Modifier.width(12.dp))
-
-            FloatingActionButton(
-                onClick = {
-                    if (isSendEnabled) onSend()
-                },
-                modifier = Modifier.size(48.dp),
-                containerColor = if (isSendEnabled) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Send,
-                    contentDescription = "Send",
-                    tint = if (isSendEnabled) Color.White else Color.Gray
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TypingIndicator() {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        shadowElevation = 2.dp,
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "●",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "●",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "●",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Typing...",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun ChatScreenPreview() {
-    SimpleChatAppTheme {
-        val previewViewModel = ChatViewModel()
-        
-        // Add some sample messages for the preview
-        LaunchedEffect(Unit) {
-            previewViewModel.updateInputText("Hello! How are you?")
-            previewViewModel.sendMessage()
-            
-            // Add a reply after a short delay for preview
-            kotlinx.coroutines.delay(100)
-            previewViewModel.updateInputText("I'm doing great, thanks for asking!")
-            previewViewModel.sendMessage()
-        }
-        
-        ChatScreen(viewModel = previewViewModel)
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
+@Preview(
+    name = "Empty Chat",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
 @Composable
 fun ChatScreenEmptyPreview() {
-    SimpleChatAppTheme {
-        ChatScreen(viewModel = ChatViewModel())
+    MaterialTheme {
+        ChatScreen(
+            viewModel = createPreviewViewModel(
+                messages = emptyList(),
+                inputText = "",
+                isSimulatingReply = false
+            )
+        )
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true)
+@Preview(
+    name = "Chat with Messages",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun ChatScreenWithMessagesPreview() {
+    MaterialTheme {
+        ChatScreen(
+            viewModel = createPreviewViewModel(
+                messages = createSampleMessages(),
+                inputText = "Hello there!",
+                isSimulatingReply = false
+            )
+        )
+    }
+}
+
+@Preview(
+    name = "Chat with Typing Indicator",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
 @Composable
 fun ChatScreenWithTypingPreview() {
-    SimpleChatAppTheme {
-        val previewViewModel = ChatViewModel()
-        
-        // Add a sample message and show typing indicator
-        LaunchedEffect(Unit) {
-            previewViewModel.updateInputText("Can you help me?")
-            previewViewModel.sendMessage()
+    MaterialTheme {
+        ChatScreen(
+            viewModel = createPreviewViewModel(
+                messages = createSampleMessages(),
+                inputText = "How are you?",
+                isSimulatingReply = true
+            )
+        )
+    }
+}
+
+@Preview(
+    name = "Chat with Long Messages",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun ChatScreenWithLongMessagesPreview() {
+    MaterialTheme {
+        ChatScreen(
+            viewModel = createPreviewViewModel(
+                messages = createLongSampleMessages(),
+                inputText = "This is a very long message that might wrap to multiple lines...",
+                isSimulatingReply = false
+            )
+        )
+    }
+}
+
+@Preview(
+    name = "Chat with Many Messages",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun ChatScreenWithManyMessagesPreview() {
+    MaterialTheme {
+        ChatScreen(
+            viewModel = createPreviewViewModel(
+                messages = createManySampleMessages(),
+                inputText = "Testing with many messages",
+                isSimulatingReply = false
+            )
+        )
+    }
+}
+
+@Preview(
+    name = "Chat Input Bar - Empty",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun ChatInputBarEmptyPreview() {
+    MaterialTheme {
+        ChatInputBar(
+            text = "",
+            onTextChange = {},
+            onSend = {},
+            enabled = false
+        )
+    }
+}
+
+@Preview(
+    name = "Chat Input Bar - With Text",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun ChatInputBarWithTextPreview() {
+    MaterialTheme {
+        ChatInputBar(
+            text = "Hello, how are you today?",
+            onTextChange = {},
+            onSend = {},
+            enabled = true
+        )
+    }
+}
+
+@Preview(
+    name = "Message Bubble - User",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun MessageBubbleUserPreview() {
+    MaterialTheme {
+        MessageBubble(
+            Message(
+                id = "1",
+                text = "Hello! How are you?",
+                isUser = true,
+                timestamp = Date()
+            )
+        )
+    }
+}
+
+@Preview(
+    name = "Message Bubble - Bot",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun MessageBubbleBotPreview() {
+    MaterialTheme {
+        MessageBubble(
+            Message(
+                id = "2",
+                text = "Hi there! I'm doing great, thanks for asking. How about you?",
+                isUser = false,
+                timestamp = Date()
+            )
+        )
+    }
+}
+
+@Preview(
+    name = "Message Bubble - Long Text",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun MessageBubbleLongTextPreview() {
+    MaterialTheme {
+        MessageBubble(
+            Message(
+                id = "3",
+                text = "This is a very long message that demonstrates how the UI handles text that might wrap to multiple lines. It's important to test this scenario to ensure the layout works correctly with different content lengths.",
+                isUser = true,
+                timestamp = Date()
+            )
+        )
+    }
+}
+
+@Preview(
+    name = "Message Bubble - Short Text",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun MessageBubbleShortTextPreview() {
+    MaterialTheme {
+        MessageBubble(
+            Message(
+                id = "4",
+                text = "Hi",
+                isUser = false,
+                timestamp = Date()
+            )
+        )
+    }
+}
+
+@Preview(
+    name = "Typing Indicator",
+    showBackground = true,
+    backgroundColor = 0xFFF5F5F5
+)
+@Composable
+fun TypingIndicatorPreview() {
+    MaterialTheme {
+        TypingIndicator()
+    }
+}
+
+// ==================== PREVIEW HELPER FUNCTIONS ====================
+
+@Composable
+private fun createPreviewViewModel(
+    messages: List<Message>,
+    inputText: String,
+    isSimulatingReply: Boolean
+): ChatViewModel {
+    return ChatViewModel().apply {
+        // Note: In a real preview, you'd want to use a mock or test ViewModel
+        // This is just for demonstration purposes
+    }
+}
+
+private fun createSampleMessages(): List<Message> {
+    val now = System.currentTimeMillis()
+    return listOf(
+        Message(
+            id = "1",
+            text = "Hello! How are you today?",
+            isUser = true,
+            timestamp = Date(now - 30000) // 30 seconds ago
+        ),
+        Message(
+            id = "2",
+            text = "Hi there! I'm doing great, thanks for asking. How about you?",
+            isUser = false,
+            timestamp = Date(now - 25000) // 25 seconds ago
+        ),
+        Message(
+            id = "3",
+            text = "I'm doing well too! Just working on some code.",
+            isUser = true,
+            timestamp = Date(now - 20000) // 20 seconds ago
+        ),
+        Message(
+            id = "4",
+            text = "That sounds interesting! What kind of project are you working on?",
+            isUser = false,
+            timestamp = Date(now - 15000) // 15 seconds ago
+        ),
+        Message(
+            id = "5",
+            text = "A chat application with Jetpack Compose!",
+            isUser = true,
+            timestamp = Date(now - 10000) // 10 seconds ago
+        )
+    )
+}
+
+private fun createLongSampleMessages(): List<Message> {
+    val now = System.currentTimeMillis()
+    return listOf(
+        Message(
+            id = "1",
+            text = "This is a very long message that demonstrates how the UI handles text that might wrap to multiple lines. It's important to test this scenario to ensure the layout works correctly with different content lengths and that the message bubbles expand appropriately.",
+            isUser = true,
+            timestamp = Date(now - 30000)
+        ),
+        Message(
+            id = "2",
+            text = "Absolutely! Long messages are a common scenario in real chat applications, so it's crucial that the UI can handle them gracefully. The text should wrap properly within the message bubble, and the overall layout should remain consistent.",
+            isUser = false,
+            timestamp = Date(now - 25000)
+        )
+    )
+}
+
+private fun createManySampleMessages(): List<Message> {
+    val now = System.currentTimeMillis()
+    val messages = mutableListOf<Message>()
+    
+    for (i in 1..20) {
+        val isUser = i % 2 == 0
+        val text = if (isUser) {
+            "User message number $i"
+        } else {
+            "Bot reply number $i - this is a longer response to demonstrate how multiple messages look in the chat interface."
         }
         
-        ChatScreen(viewModel = previewViewModel)
+        messages.add(
+            Message(
+                id = i.toString(),
+                text = text,
+                isUser = isUser,
+                timestamp = Date(now - (20000 - i * 1000))
+            )
+        )
     }
+    
+    return messages
 }
